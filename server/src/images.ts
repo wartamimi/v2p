@@ -54,13 +54,18 @@ async function pollinations(prompt: string, out: string, seed: number) {
   const headers: Record<string, string> = {};
   if (config.image.pollinationsToken) headers.Authorization = `Bearer ${config.image.pollinationsToken}`;
   const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt.slice(0, 1500))}?${params}`;
+  // Without a token the free tier allows about one image per 45 s per IP and answers
+  // 402/429 "Retry after Ns" otherwise, so we wait exactly as long as it asks.
   let lastErr: unknown;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 5; attempt++) {
     try {
       return await save(await fetch(url, {headers, signal: AbortSignal.timeout(150_000)}), out);
     } catch (e) {
       lastErr = e;
-      await new Promise((r) => setTimeout(r, 4000 * (attempt + 1)));
+      const asked = String(e).match(/Retry after (\d+)\s*s/i);
+      const waitMs = asked ? (Number(asked[1]) + 2) * 1000 : 5000 * (attempt + 1);
+      console.warn(`[image] pollinations busy, retrying in ${Math.round(waitMs / 1000)}s`);
+      await new Promise((r) => setTimeout(r, Math.min(waitMs, 90_000)));
     }
   }
   throw lastErr;
