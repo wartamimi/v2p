@@ -1,0 +1,106 @@
+name: Render video
+
+# Renders a real video (Edge TTS voice + AI images + Remotion) on GitHub's machines.
+# - On every push to server/: renders the sample storyboard as a smoke test.
+# - Manually (Actions tab > Render video > Run workflow): give a topic to have the
+#   AI write a new story. Needs repository secrets LLM_BASE_URL, LLM_API_KEY, LLM_MODEL.
+# The MP4 is attached to the run as an artifact.
+
+on:
+  push:
+    branches: [main]
+    paths: ['server/**', '.github/workflows/render-video.yml']
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: 'Topik cerita (kosongkan untuk contoh bawaan)'
+        required: false
+        default: ''
+      language:
+        description: 'Bahasa'
+        type: choice
+        options: [id, ms, bn, en]
+        default: id
+      duration:
+        description: 'Durasi target (detik)'
+        default: '60'
+
+concurrency:
+  group: render-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: server
+    env:
+      TTS_PROVIDER: edge
+      IMAGE_PROVIDER: pollinations
+      RENDER_CONCURRENCY: '2'
+      RENDER_LOW_MEMORY: '0'
+      LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
+      LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+      LLM_MODEL: ${{ secrets.LLM_MODEL }}
+      LLM2_BASE_URL: ${{ secrets.LLM2_BASE_URL }}
+      LLM2_API_KEY: ${{ secrets.LLM2_API_KEY }}
+      LLM2_MODEL: ${{ secrets.LLM2_MODEL }}
+      POLLINATIONS_TOKEN: ${{ secrets.POLLINATIONS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: System packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-noto-core fonts-noto-color-emoji > /dev/null
+
+      - name: Install
+        run: |
+          npm ci
+          pip install -r requirements.txt
+          npx remotion browser ensure
+
+      - name: Type check
+        run: npx tsc --noEmit
+
+      - name: Render
+        env:
+          TOPIC: ${{ github.event.inputs.topic }}
+          LANG_CODE: ${{ github.event.inputs.language || 'id' }}
+          DURATION: ${{ github.event.inputs.duration || '60' }}
+        run: |
+          if [ -n "$TOPIC" ]; then
+            npx tsx src/cli.ts --topic "$TOPIC" --lang "$LANG_CODE" --duration "$DURATION" --out out/video.mp4
+          else
+            npx tsx src/cli.ts --storyboard examples/contoh-id.json --out out/video.mp4
+          fi
+          ffprobe -v error -show_entries format=duration -of default=nw=1 out/video.mp4
+
+      - name: Collect job files
+        if: always()
+        run: |
+          mkdir -p out/job
+          latest=$(ls -td jobs/*/ 2>/dev/null | head -1)
+          if [ -n "$latest" ]; then cp "$latest"/storyboard.json "$latest"/*.jpg out/job/ 2>/dev/null || true; fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: video-${{ github.run_number }}
+          path: |
+            server/out/video.mp4
+            server/out/job/
+          if-no-files-found: warn
+          retention-days: 14

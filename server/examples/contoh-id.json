@@ -1,0 +1,16 @@
+{
+  "title": "Kenapa Tukang Parkir Selalu Muncul Tiba-tiba?",
+  "hook": "Dari mana dia datang?",
+  "character": "A friendly Indonesian parking attendant in his 40s with a thin mustache, orange reflective vest, faded blue cap and a silver whistle",
+  "scenes": [
+    {"narration": "Kamu parkir motor di depan minimarket. Jalanan kosong. Tidak ada siapa-siapa.", "imagePrompt": "A quiet street in front of a small Indonesian minimarket at noon, a scooter parked alone, empty sidewalk, wide shot", "emphasis": "", "sfx": "whoosh", "motion": "zoomIn"},
+    {"narration": "Tapi begitu kamu keluar membawa belanjaan, priiit! Dia sudah berdiri di belakang motormu.", "imagePrompt": "A friendly Indonesian parking attendant in his 40s with a thin mustache, orange reflective vest, faded blue cap and a silver whistle suddenly standing behind a scooter, blowing his whistle, surprised shopper in foreground, low angle", "emphasis": "Priiit!", "sfx": "pop", "motion": "zoomOut"},
+    {"narration": "Ternyata dia tidak muncul tiba-tiba. Dia sudah mengawasimu sejak motormu belok masuk.", "imagePrompt": "A friendly Indonesian parking attendant in his 40s with a thin mustache, orange reflective vest, faded blue cap and a silver whistle sitting in the shade of a tree across the street, quietly watching a scooter arrive, over-the-shoulder shot", "emphasis": "", "sfx": "ding", "motion": "panLeft"},
+    {"narration": "Dia sengaja menunggu di tempat teduh, supaya tidak capek berdiri berjam-jam di bawah matahari.", "imagePrompt": "A friendly Indonesian parking attendant in his 40s with a thin mustache, orange reflective vest, faded blue cap and a silver whistle relaxing on a plastic stool under a tree with a glass of iced tea, hot sunny street behind him", "emphasis": "Hemat tenaga", "sfx": "none", "motion": "panRight"},
+    {"narration": "Lalu dia menghitung waktu. Orang beli air minum cuma dua menit. Dia bangun tepat di menit kedua.", "imagePrompt": "A friendly Indonesian parking attendant in his 40s with a thin mustache, orange reflective vest, faded blue cap and a silver whistle checking his old wristwatch with a sly smile, close-up", "emphasis": "2 menit", "sfx": "tick", "motion": "zoomIn"},
+    {"narration": "Jadi kalau kamu mau keluar tanpa bayar, kamu harus lebih cepat dari dua menit.", "imagePrompt": "A young Indonesian man sprinting out of a minimarket with a shopping bag toward his scooter, motion blur, dynamic angle", "emphasis": "", "sfx": "whoosh", "motion": "panUp"},
+    {"narration": "Tapi hari itu ada yang mencoba. Belanja cuma satu menit. Dia sampai di motornya, dan helmnya sudah tidak ada.", "imagePrompt": "A young Indonesian man looking shocked at his scooter seat where his helmet is missing, empty parking spot, dramatic lighting", "emphasis": "Helm hilang!", "sfx": "boom", "motion": "zoomIn"},
+    {"narration": "Dari seberang jalan, tukang parkir itu melambaikan helmnya. Dua ribu, Mas. Helmnya saya jagain.", "imagePrompt": "A friendly Indonesian parking attendant in his 40s with a thin mustache, orange reflective vest, faded blue cap and a silver whistle across the street, waving a helmet with a big grin, warm afternoon light", "emphasis": "Rp2.000", "sfx": "ding", "motion": "zoomOut"}
+  ],
+  "hashtags": ["#animasi", "#faktaunik", "#ceritalucu"]
+}

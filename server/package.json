@@ -1,0 +1,30 @@
+{
+  "name": "v2p-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "V2P video engine: topic -> story -> narration -> Remotion render",
+  "scripts": {
+    "start": "tsx src/server.ts",
+    "generate": "tsx src/cli.ts",
+    "assets": "tsx src/audio-assets.ts",
+    "studio": "remotion studio remotion/index.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/bundler": "4.0.548",
+    "@remotion/renderer": "4.0.548",
+    "fastify": "5.12.8",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "remotion": "4.0.548",
+    "tsx": "4.23.15",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@remotion/cli": "4.0.548",
+    "@types/node": "22.19.0",
+    "@types/react": "19.2.2",
+    "typescript": "5.9.3"
+  }
+}

@@ -1,0 +1,8 @@
+node_modules/
+jobs/
+out/
+.env
+assets/sfx/*.mp3
+assets/music/_generated-*.mp3
+__pycache__/
+.venv/
