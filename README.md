@@ -9,7 +9,7 @@ Aplikasi pribadi untuk membuat video cerita animasi (gaya kartun 3D + motion gra
 | `server/` | Mesin pembuat video (Node + Remotion). Jalan di VPS atau GitHub Actions. |
 | `server/remotion/` | Desain video: gerakan kamera, judul pembuka, subtitle gaya TikTok, label penekanan, progress bar. |
 | `deploy/` | Skrip pemasangan VPS sekali jalan. |
-| `android/` | Aplikasi Android (Langkah 2, menyusul). |
+| `android/` | Aplikasi Android (Kotlin + Jetpack Compose). APK debug dibuat oleh GitHub Actions. |
 
 ## Alur kerja mesin
 
@@ -60,6 +60,21 @@ Semua butuh header `Authorization: Bearer <API_TOKEN>`.
 | `GET /api/jobs/:id` | status, langkah, progres 0–1 |
 | `GET /api/jobs/:id/video` | file MP4 |
 | `GET /api/options` | daftar bahasa dan suara |
+
+## Aplikasi Android
+
+APK dibuat otomatis oleh workflow **Android APK** setiap ada perubahan di `android/`.
+
+- Setelah masuk `main`: buka halaman **Releases → APK Android terbaru** di HP, unduh `V2P-debug.apk`, lalu pasang (izinkan "pasang dari sumber tak dikenal").
+- Dari branch lain: APK ada di bagian **Artifacts** pada hasil run (berbentuk zip).
+
+Saat pertama dibuka, isi **alamat server** (mis. `http://IP-VPS:8080`) dan **API token** dari `.env`. Setelah itu:
+
+1. **Buat video**: tulis topik (AI menulis cerita) atau tempel naskah sendiri, pilih bahasa, suara, durasi, gaya gambar, dan musik.
+2. Progres tampil langsung; aplikasi boleh ditutup karena proses berjalan di server.
+3. Setelah selesai, video otomatis diunduh ke HP. Putar, simpan ke galeri (`Movies/V2P`), atau **Bagikan** ke TikTok/YouTube/WhatsApp.
+
+APK ditandatangani dengan kunci debug tetap (`android/app/debug.keystore`), jadi APK baru bisa dipasang menimpa yang lama tanpa menghapus aplikasi.
 
 ## Sound effect dan musik
 
