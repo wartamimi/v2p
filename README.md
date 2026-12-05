@@ -41,6 +41,8 @@ sudo systemctl restart v2p
 curl http://localhost:8080/health
 ```
 
+Mau login VPS pakai SSH key, bukan password? Ikuti [deploy/SSH-KEY.md](deploy/SSH-KEY.md).
+
 Skrip itu menambah swap 3 GB, memasang Node 22, FFmpeg, Python (edge-tts), font Noto, Chromium untuk Remotion, lalu menjalankan server sebagai service `v2p`. API token untuk aplikasi Android dicetak di akhir dan tersimpan di `.env`.
 
 Membuat satu video langsung dari terminal VPS:
