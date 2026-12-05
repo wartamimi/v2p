@@ -50,5 +50,7 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    // SSH login + tunnel to the VPS (maintained fork of JSch)
+    implementation("com.github.mwiede:jsch:2.28.9")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

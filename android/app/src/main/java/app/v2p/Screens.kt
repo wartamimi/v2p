@@ -81,6 +81,8 @@ private fun Throwable.friendly(): String = when (this) {
     is ApiException -> message ?: "Gagal"
     is java.net.ConnectException, is java.net.SocketTimeoutException, is java.net.UnknownHostException ->
         "Server tidak bisa dihubungi. Cek alamat server dan pastikan VPS menyala."
+    is java.io.IOException -> if (message.orEmpty().contains("unexpected end", ignoreCase = true) || message.orEmpty().contains("reset"))
+        "Server V2P di VPS tidak menjawab. Cek layanannya: sudo systemctl status v2p" else message ?: "Koneksi terputus"
     else -> message ?: javaClass.simpleName
 }
 
@@ -453,59 +455,253 @@ private fun VideoPlayer(path: String) {
 // ---------------------------------------------------------------- Settings
 
 @Composable
+private fun SectionLabel(text: String) = Text(
+    text.uppercase(),
+    style = MaterialTheme.typography.labelLarge,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier = Modifier.padding(top = 8.dp),
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 fun SettingsScreen(store: Store, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
+    val ctx = LocalContext.current
+    var useSsh by rememberSaveable { mutableStateOf(store.useSsh || store.serverUrl.isBlank()) }
     var url by rememberSaveable { mutableStateOf(store.serverUrl.ifEmpty { "http://" }) }
     var token by rememberSaveable { mutableStateOf(store.token) }
+    var name by rememberSaveable { mutableStateOf(store.sshName) }
+    var host by rememberSaveable { mutableStateOf(store.sshHost) }
+    var user by rememberSaveable { mutableStateOf(store.sshUser) }
+    var port by rememberSaveable { mutableStateOf(store.sshPort.toString()) }
+    var usePassword by rememberSaveable { mutableStateOf(store.sshUsePassword) }
+    var password by rememberSaveable { mutableStateOf("") }
+    val hasSavedPassword = remember { store.sshPassword.isNotEmpty() }
+    var publicKey by remember { mutableStateOf(store.sshPublicKey) }
+    var remotePort by rememberSaveable { mutableStateOf(store.sshRemotePort.toString()) }
+    var timeout by rememberSaveable { mutableStateOf(store.sshTimeout.toString()) }
+    var keepalive by rememberSaveable { mutableStateOf(store.sshKeepalive.toString()) }
+    var hostKey by remember { mutableStateOf(store.sshHostKey) }
     var status by remember { mutableStateOf<String?>(null) }
-    var testing by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+
+    fun copy(label: String, text: String) {
+        val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        cm.setPrimaryClip(android.content.ClipData.newPlainText(label, text))
+        Toast.makeText(ctx, "$label disalin", Toast.LENGTH_SHORT).show()
+    }
+
+    val numbersOk = listOf(port, remotePort, timeout, keepalive).all { it.toIntOrNull()?.let { n -> n in 1..65535 } == true }
+    val canSave = !busy && token.isNotBlank() && if (useSsh) {
+        host.isNotBlank() && user.isNotBlank() && numbersOk &&
+            (if (usePassword) password.isNotEmpty() || hasSavedPassword else publicKey.isNotEmpty())
+    } else url.length > 8
 
     Scaffold(topBar = { Bar("Pengaturan", if (store.configured) onDone else null) }) { pad ->
         Column(
             Modifier.padding(pad).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                "Isi alamat server V2P di VPS dan API token yang dicetak oleh skrip pemasangan (ada juga di /opt/v2p/server/.env).",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            OutlinedTextField(
-                url, { url = it },
-                label = { Text("Alamat server") },
-                placeholder = { Text("http://123.45.67.89:8080") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                modifier = Modifier.fillMaxWidth(),
-            )
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                SegmentedButton(useSsh, { useSsh = true }, SegmentedButtonDefaults.itemShape(0, 2)) { Text("Login SSH") }
+                SegmentedButton(!useSsh, { useSsh = false }, SegmentedButtonDefaults.itemShape(1, 2)) { Text("Alamat langsung") }
+            }
+
+            if (!useSsh) {
+                Text(
+                    "Isi alamat server V2P di VPS. Port server harus terbuka ke internet.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                OutlinedTextField(
+                    url, { url = it },
+                    label = { Text("Alamat server") },
+                    placeholder = { Text("http://123.45.67.89:8080") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                Text(
+                    "Aplikasi login ke VPS lewat SSH, lalu bicara ke server V2P di dalam sambungan itu. " +
+                        "Port 8080 tidak perlu dibuka ke internet.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                OutlinedTextField(name, { name = it }, label = { Text("Nama") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    host, { host = it },
+                    label = { Text("Host") },
+                    placeholder = { Text("119.28.117.127") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(user, { user = it }, label = { Text("Username") }, singleLine = true, modifier = Modifier.weight(2f))
+                    OutlinedTextField(
+                        port, { port = it.filter(Char::isDigit) },
+                        label = { Text("Port") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
+                SectionLabel("Autentikasi")
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    SegmentedButton(usePassword, { usePassword = true }, SegmentedButtonDefaults.itemShape(0, 2)) { Text("Password") }
+                    SegmentedButton(!usePassword, { usePassword = false }, SegmentedButtonDefaults.itemShape(1, 2)) { Text("SSH key") }
+                }
+                if (usePassword) {
+                    OutlinedTextField(
+                        password, { password = it },
+                        label = { Text(if (hasSavedPassword) "Password (tersimpan, isi untuk mengganti)" else "Password") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        "Password disimpan terenkripsi dengan Android Keystore. Kalau login password di VPS sudah " +
+                            "dimatikan (setup-ssh-key.sh lock), pakai SSH key.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else if (publicKey.isEmpty()) {
+                    Text(
+                        "Aplikasi membuat SSH key sendiri. Private key tetap di HP (terenkripsi Android Keystore), " +
+                            "kamu cukup memasang public key-nya di VPS.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    FilledTonalButton(
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            busy = true
+                            scope.launch {
+                                try {
+                                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { store.generateSshKey() }
+                                    publicKey = store.sshPublicKey
+                                } catch (e: Exception) {
+                                    status = e.friendly()
+                                } finally {
+                                    busy = false
+                                }
+                            }
+                        },
+                    ) { Text(if (busy) "Membuat key…" else "Buat SSH key") }
+                } else {
+                    val installCmd = "sudo bash setup-ssh-key.sh add \"$publicKey\" ${user.ifBlank { "ubuntu" }}"
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Public key HP ini", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                publicKey,
+                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = { copy("Public key", publicKey) }) { Text("Salin key") }
+                                OutlinedButton(onClick = { copy("Perintah", installCmd) }) { Text("Salin perintah VPS") }
+                            }
+                            Text(
+                                "Pasang sekali di VPS (masih login lama, mis. pakai Termux): unduh setup-ssh-key.sh seperti di " +
+                                    "deploy/SSH-KEY.md, lalu tempel \"perintah VPS\" di atas. Atau tambahkan key ke " +
+                                    "~/.ssh/authorized_keys user ${user.ifBlank { "ubuntu" }}.",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+                }
+
+                SectionLabel("Sesi")
+                OutlinedTextField(
+                    remotePort, { remotePort = it.filter(Char::isDigit) },
+                    label = { Text("Port server V2P di VPS") },
+                    supportingText = { Text("PORT di /opt/v2p/server/.env, biasanya 8080") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        timeout, { timeout = it.filter(Char::isDigit) },
+                        label = { Text("Timeout (s)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        keepalive, { keepalive = it.filter(Char::isDigit) },
+                        label = { Text("Keepalive (s)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                hostKey?.let { hk ->
+                    Text(
+                        "Kunci server dikenal: ${SshTunnel.fingerprint(hk)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedButton(onClick = { store.forgetHostKey(); hostKey = null }) { Text("Lupakan kunci server") }
+                }
+            }
+
+            SectionLabel("Server V2P")
             OutlinedTextField(
                 token, { token = it },
                 label = { Text("API token") },
+                supportingText = { Text("API_TOKEN di /opt/v2p/server/.env") },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth(),
             )
             status?.let { Text(it) }
             Button(
-                enabled = !testing && url.length > 8 && token.isNotBlank(),
+                enabled = canSave,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 onClick = {
-                    testing = true
-                    status = "Mengecek koneksi…"
+                    busy = true
+                    status = if (useSsh) "Login SSH ke $host…" else "Mengecek koneksi…"
+                    // Keep the old values so a failed test does not break a working setup.
+                    val oldSsh = store.useSsh
                     scope.launch {
                         try {
-                            Api(url, token).options() // checks address and token together
-                            store.serverUrl = url
+                            if (useSsh) {
+                                store.sshName = name
+                                store.sshHost = host
+                                store.sshUser = user
+                                store.sshPort = port.toInt()
+                                store.sshUsePassword = usePassword
+                                if (usePassword && password.isNotEmpty()) store.sshPassword = password
+                                store.sshRemotePort = remotePort.toInt()
+                                store.sshTimeout = timeout.toInt()
+                                store.sshKeepalive = keepalive.toInt()
+                                SshTunnel.close()
+                                val cfg = store.sshConfig()
+                                Api({ SshTunnel.open(cfg) }, token).options() // checks SSH, port and token together
+                                hostKey = store.sshHostKey
+                            } else {
+                                Api(url, token).options()
+                                store.serverUrl = url
+                            }
+                            store.useSsh = useSsh
                             store.token = token
+                            if (!useSsh) SshTunnel.close()
                             status = "Tersambung."
                             onDone()
                         } catch (e: Exception) {
+                            store.useSsh = oldSsh
+                            hostKey = store.sshHostKey
                             status = e.friendly()
                         } finally {
-                            testing = false
+                            busy = false
                         }
                     }
                 },
-            ) { Text(if (testing) "Mengecek…" else "Simpan dan sambungkan") }
+            ) { Text(if (busy) "Menyambung…" else "Simpan dan sambungkan") }
         }
     }
 }

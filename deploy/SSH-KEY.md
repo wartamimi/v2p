@@ -66,6 +66,33 @@ Skrip menolak jalan kalau belum ada key terpasang, dan membatalkan diri kalau
 konfigurasi SSH tidak valid. Tes sekali lagi dari terminal baru, baru tutup
 sesi lama.
 
+## Aplikasi V2P di HP: login pakai SSH
+
+Aplikasi V2P bisa login ke VPS sendiri, seperti aplikasi SSH client. Server V2P
+lalu dipakai **di dalam** sambungan SSH, jadi port 8080 tidak perlu dibuka ke
+internet.
+
+1. Buka aplikasi > **Pengaturan** > **Login SSH**.
+2. Isi **Host** (IP VPS), **Username** (`ubuntu`), **Port** `22`.
+3. Pilih **SSH key** > **Buat SSH key**. Private key dibuat dan disimpan di HP
+   (terenkripsi Android Keystore), tidak pernah dikirim ke mana pun.
+4. Tekan **Salin perintah VPS**, lalu jalankan perintah itu di VPS dari sesi
+   yang sudah login (setelah mengunduh `setup-ssh-key.sh` seperti di langkah 2).
+5. Isi **API token** (`API_TOKEN` di `/opt/v2p/server/.env`), lalu
+   **Simpan dan sambungkan**.
+
+Mode **Password** juga ada (disimpan terenkripsi), tapi tidak bisa dipakai lagi
+setelah `setup-ssh-key.sh lock`.
+
+Setelah aplikasi tersambung lewat SSH, port 8080 bisa ditutup: di
+`/opt/v2p/server/.env` ubah `HOST=0.0.0.0` jadi `HOST=127.0.0.1` (tambahkan
+barisnya kalau belum ada), lalu `sudo systemctl restart v2p`. Kalau pernah
+menjalankan `ufw allow 8080/tcp`, hapus dengan `sudo ufw delete allow 8080/tcp`.
+
+Pertama kali tersambung, aplikasi mengingat kunci server VPS. Kalau kunci itu
+berubah, aplikasi menolak login (melindungi dari penyadapan). Kalau VPS memang
+dipasang ulang, tekan **Lupakan kunci server** di Pengaturan.
+
 ## Opsional: singkatan `ssh v2p`
 
 Tambahkan ke file `~/.ssh/config` di komputer kamu:
