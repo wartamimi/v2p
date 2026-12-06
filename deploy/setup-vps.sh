@@ -66,9 +66,8 @@ if [ ! -f .env ]; then
   TOKEN=$(head -c 32 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 40)
   sed -i "s|^API_TOKEN=.*|API_TOKEN=$TOKEN|" .env
   echo "PYTHON=$APP_DIR/server/.venv/bin/python" >> .env
-  echo
-  echo "!! .env dibuat. Isi LLM_API_KEY dll: sudo nano $APP_DIR/server/.env"
-  echo "!! API token untuk aplikasi Android: $TOKEN"
+  # Only reachable through the app's SSH login; set HOST=0.0.0.0 for direct http://IP:8080.
+  sed -i "s|^HOST=.*|HOST=127.0.0.1|" .env
 fi
 chown -R "$SERVICE_USER":"$SERVICE_USER" "$APP_DIR"
 
@@ -97,6 +96,13 @@ systemctl restart v2p
 sleep 3
 systemctl --no-pager --lines=5 status v2p || true
 echo
-echo "Selesai. Cek: curl http://<IP-VPS>:8080/health"
-echo "Aplikasi bisa login lewat SSH (Pengaturan > Login SSH), jadi port 8080 tidak perlu dibuka."
-echo "Kalau mau pakai alamat langsung http://IP:8080, buka port-nya: ufw allow 8080/tcp"
+echo "Selesai. Cek: curl http://127.0.0.1:8080/health"
+echo
+echo "Langkah berikut:"
+echo "  1. Isi key LLM:            sudo nano $APP_DIR/server/.env   (LLM_BASE_URL, LLM_API_KEY, LLM_MODEL)"
+echo "  2. Restart server:         sudo systemctl restart v2p"
+echo "  3. API token untuk aplikasi (Pengaturan > API token):"
+grep '^API_TOKEN=' "$APP_DIR/server/.env" | cut -d= -f2-
+echo
+echo "Aplikasi login lewat SSH (Pengaturan > Login SSH), jadi port 8080 tidak perlu dibuka."
+echo "Untuk alamat langsung http://IP:8080: set HOST=0.0.0.0 di .env, restart, lalu buka port 8080."

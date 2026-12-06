@@ -65,10 +65,13 @@ cmd_add() {
     reload_ssh
   }
 
-  local ip; ip=$(hostname -I 2>/dev/null | awk '{print $1}')
+  # Public IP as the internet sees it (cloud VPS often only know their internal 10.x / 172.x address).
+  local ip; ip=$(curl -fsS -4 --max-time 5 https://api.ipify.org 2>/dev/null || true)
   echo
-  echo "Sekarang BUKA TERMINAL BARU di komputer kamu (jangan tutup yang ini) dan coba:"
-  echo "    ssh $user@${ip:-<IP-VPS>}"
+  echo "Sekarang tes login pakai key (JANGAN tutup sesi ini dulu):"
+  echo "  - Aplikasi V2P: Pengaturan > Login SSH, Host ${ip:-<IP publik VPS>}, user $user."
+  echo "  - Atau terminal baru: ssh $user@${ip:-<IP publik VPS>}"
+  echo "Pakai IP publik yang sama dengan yang kamu pakai untuk login sekarang, bukan alamat 10.x / 172.x."
   echo "Kalau masuk tanpa ditanya password VPS, lanjut: sudo bash $0 lock"
 }
 
