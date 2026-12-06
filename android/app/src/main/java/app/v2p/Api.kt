@@ -36,13 +36,18 @@ data class JobRequest(
     val style: String?,
 )
 
-class ApiException(message: String) : IOException(message)
+open class ApiException(message: String) : IOException(message)
 
-/** Talks to the V2P server (server/src/server.ts). Plain HttpURLConnection, no extra libraries. */
-class Api(baseUrl: String, private val token: String) {
-    private val base = baseUrl.trim().trimEnd('/')
+/**
+ * Talks to the V2P server (server/src/server.ts). Plain HttpURLConnection.
+ * [baseUrl] is resolved on a background thread for every request, so it can open
+ * the SSH tunnel first (see [SshTunnel]).
+ */
+class Api(private val baseUrl: () -> String, private val token: String) {
+    constructor(url: String, token: String) : this({ url }, token)
 
     private fun open(path: String, method: String = "GET"): HttpURLConnection {
+        val base = baseUrl().trim().trimEnd('/')
         if (base.isEmpty()) throw ApiException("Alamat server belum diisi di Pengaturan")
         val c = URL(base + path).openConnection() as HttpURLConnection
         c.requestMethod = method

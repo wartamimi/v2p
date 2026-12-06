@@ -98,4 +98,5 @@ sleep 3
 systemctl --no-pager --lines=5 status v2p || true
 echo
 echo "Selesai. Cek: curl http://<IP-VPS>:8080/health"
-echo "Buka port 8080 di firewall VPS kalau perlu (ufw allow 8080/tcp)."
+echo "Aplikasi bisa login lewat SSH (Pengaturan > Login SSH), jadi port 8080 tidak perlu dibuka."
+echo "Kalau mau pakai alamat langsung http://IP:8080, buka port-nya: ufw allow 8080/tcp"

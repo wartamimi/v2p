@@ -136,6 +136,6 @@ app.get<{Params: {id: string}}>('/api/jobs/:id/video', async (req, reply) => {
   return reply.send(fs.createReadStream(file));
 });
 
-app.listen({port: config.port, host: '0.0.0.0'}).then(() => {
+app.listen({port: config.port, host: config.host}).then(() => {
   app.log.info(`V2P server siap di port ${config.port}`);
 });

@@ -25,9 +25,100 @@ class Store(private val context: Context) {
         get() = prefs.getString("lang", "id") ?: "id"
         set(v) = prefs.edit().putString("lang", v).apply()
 
-    val configured get() = serverUrl.isNotBlank() && token.isNotBlank()
+    // ---- SSH login (like the "Add server" screen of an SSH client)
 
-    fun api() = Api(serverUrl, token)
+    /** true = connect through SSH (recommended), false = direct http://IP:port. */
+    var useSsh: Boolean
+        get() = prefs.getBoolean("ssh", false)
+        set(v) = prefs.edit().putBoolean("ssh", v).apply()
+
+    var sshName: String
+        get() = prefs.getString("ssh_name", "VPS V2P") ?: ""
+        set(v) = prefs.edit().putString("ssh_name", v.trim()).apply()
+
+    var sshHost: String
+        get() = prefs.getString("ssh_host", "") ?: ""
+        set(v) {
+            if (v.trim() != sshHost) forgetHostKey()
+            prefs.edit().putString("ssh_host", v.trim()).apply()
+        }
+
+    var sshUser: String
+        get() = prefs.getString("ssh_user", "ubuntu") ?: ""
+        set(v) = prefs.edit().putString("ssh_user", v.trim()).apply()
+
+    var sshPort: Int
+        get() = prefs.getInt("ssh_port", 22)
+        set(v) {
+            if (v != sshPort) forgetHostKey()
+            prefs.edit().putInt("ssh_port", v).apply()
+        }
+
+    /** true = password, false = SSH key. */
+    var sshUsePassword: Boolean
+        get() = prefs.getBoolean("ssh_pw_mode", false)
+        set(v) = prefs.edit().putBoolean("ssh_pw_mode", v).apply()
+
+    /** Port of the V2P server on the VPS (PORT in /opt/v2p/server/.env). */
+    var sshRemotePort: Int
+        get() = prefs.getInt("ssh_remote_port", 8080)
+        set(v) = prefs.edit().putInt("ssh_remote_port", v).apply()
+
+    var sshTimeout: Int
+        get() = prefs.getInt("ssh_timeout", 15)
+        set(v) = prefs.edit().putInt("ssh_timeout", v).apply()
+
+    var sshKeepalive: Int
+        get() = prefs.getInt("ssh_keepalive", 30)
+        set(v) = prefs.edit().putInt("ssh_keepalive", v).apply()
+
+    /** Saved SSH password, encrypted with the Android Keystore. Empty = none. */
+    var sshPassword: String
+        get() = prefs.getString("ssh_pw", null)?.let { runCatching { String(Secrets.decrypt(it)) }.getOrNull() } ?: ""
+        set(v) = prefs.edit().apply {
+            if (v.isEmpty()) remove("ssh_pw") else putString("ssh_pw", Secrets.encrypt(v.toByteArray()))
+        }.apply()
+
+    val hasSshKey get() = prefs.contains("ssh_key")
+
+    /** Public key line to paste into ~/.ssh/authorized_keys on the VPS. */
+    val sshPublicKey get() = prefs.getString("ssh_pub", "") ?: ""
+
+    private val sshPrivateKey: ByteArray?
+        get() = prefs.getString("ssh_key", null)?.let { runCatching { Secrets.decrypt(it) }.getOrNull() }
+
+    /** Makes a new key pair on the phone. The private key never leaves the app. */
+    fun generateSshKey() {
+        val (priv, pub) = SshTunnel.generateKey("v2p-android")
+        prefs.edit().putString("ssh_key", Secrets.encrypt(priv)).putString("ssh_pub", pub).apply()
+        SshTunnel.close()
+    }
+
+    /** Host key of the VPS remembered on the first connect. */
+    val sshHostKey: String? get() = prefs.getString("ssh_hostkey", null)
+
+    fun forgetHostKey() {
+        prefs.edit().remove("ssh_hostkey").apply()
+        SshTunnel.close()
+    }
+
+    fun sshConfig() = SshConfig(
+        host = sshHost,
+        port = sshPort,
+        user = sshUser,
+        usePassword = sshUsePassword,
+        password = sshPassword.ifEmpty { null },
+        privateKey = sshPrivateKey,
+        remotePort = sshRemotePort,
+        timeoutSec = sshTimeout,
+        keepaliveSec = sshKeepalive,
+        knownHostKey = sshHostKey,
+        onNewHostKey = { prefs.edit().putString("ssh_hostkey", it).apply() },
+    )
+
+    val configured get() = token.isNotBlank() && (if (useSsh) sshHost.isNotBlank() else serverUrl.isNotBlank())
+
+    fun api() = if (useSsh) Api({ SshTunnel.open(sshConfig()) }, token) else Api(serverUrl, token)
 
     private val videoDir get() = File(context.filesDir, "videos").apply { mkdirs() }
 

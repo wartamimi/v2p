@@ -21,6 +21,8 @@ const env = (k: string, d = '') => process.env[k]?.trim() || d;
 
 export const config = {
   port: Number(env('PORT', '8080')),
+  // 127.0.0.1 = only reachable through the SSH tunnel of the Android app (port stays closed to the internet).
+  host: env('HOST', '0.0.0.0'),
   apiToken: env('API_TOKEN'),
   jobsDir: path.resolve(ROOT, env('JOBS_DIR', './jobs')),
   assetsDir: path.join(ROOT, 'assets'),
